@@ -1,0 +1,43 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, rust: stable }
+          - { os: ubuntu-latest, rust: 1.75.0 }
+          - { os: ubuntu-24.04-arm, rust: stable }
+          - { os: windows-latest, rust: stable }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+          components: rustfmt, clippy
+      - name: Check for dependencies
+        run: |
+          PY=$(command -v python3 || command -v python)
+          cargo metadata --format-version 1 --no-deps | "$PY" -c 'import json,sys; assert not json.load(sys.stdin)["packages"][0]["dependencies"]'
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: RUSTDOCFLAGS='-D warnings' cargo doc --no-deps
+      - run: cargo test --all-targets
+      - run: cargo test --doc
+      - run: cargo package
+      - name: Release smoke test
+        run: |
+          cargo build --release
+          bin=target/release/ctfkit
+          if [[ "$RUNNER_OS" == Windows ]]; then bin+=.exe; fi
+          ls -lh "$bin"
+          "$bin" --version
+          test "$("$bin" chain b64d SGVsbG8=)" = Hello
+          "$bin" hash --text abc --format json

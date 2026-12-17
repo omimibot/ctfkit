@@ -1,0 +1,33 @@
+[package]
+name = "ctfkit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+authors = ["omimibot <mikumaster@zxymiku.top>"]
+license = "MIT"
+description = "Ultra-lightweight zero-dependency Linux and Windows CLI toolkit for CTF forensics, file carving, recursive encoding/XOR decoding, UTF-16/flag string hunting, entropy, and hashing"
+repository = "https://github.com/omimibot/ctfkit"
+homepage = "https://github.com/omimibot/ctfkit"
+documentation = "https://docs.rs/ctfkit"
+readme = "README.md"
+keywords = ["ctf", "forensics", "decoder", "steganography", "cli"]
+categories = ["command-line-utilities", "encoding"]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.tar.gz"
+pkg-fmt = "tgz"
+bin-dir = "{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.zip"
+pkg-fmt = "zip"

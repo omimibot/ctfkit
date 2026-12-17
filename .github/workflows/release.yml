@@ -1,0 +1,43 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: tar -czf "ctfkit-$TARGET.tar.gz" -C "target/$TARGET/release" ctfkit
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path "target/$env:TARGET/release/ctfkit.exe" -DestinationPath "ctfkit-$env:TARGET.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ctfkit-${{ matrix.target }}.*
+          if-no-files-found: error
+  publish:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: sha256sum ctfkit-*.tar.gz ctfkit-*.zip > SHA256SUMS.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ctfkit-*.tar.gz ctfkit-*.zip SHA256SUMS.txt
